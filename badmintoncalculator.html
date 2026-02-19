@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Badminton Cost Calculator</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 950px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #f9f9f9;
+        }
+        h2 {
+            margin-top: 30px;
+        }
+        label {
+            display: block;
+            margin-top: 10px;
+        }
+        input, select {
+            padding: 6px;
+            margin-top: 4px;
+            width: 220px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+            background: #fff;
+        }
+        table, th, td {
+            border: 1px solid #ccc;
+        }
+        th, td {
+            padding: 8px;
+            text-align: center;
+        }
+        button {
+            margin-top: 15px;
+            padding: 10px 15px;
+            cursor: pointer;
+        }
+        .result {
+            margin-top: 20px;
+            background: #fff;
+            padding: 15px;
+            border: 1px solid #ccc;
+        }
+        .hidden {
+            display: none;
+        }
+        .total-row {
+            font-weight: bold;
+            background: #f0f0f0;
+        }
+    </style>
+</head>
+<body>
+
+<h1>CHILL PALO AMBAGAN CALCULATOR</h1>
+
+<h2>Session Details</h2>
+
+<label>Total Hours Played:
+    <input type="number" id="totalHours" min="0" step="0.5">
+</label>
+
+<label>Court Fee Per Hour:
+    <input type="number" id="courtFee" min="0" step="0.01">
+</label>
+
+<label>Total Shuttlecocks Used:
+    <input type="number" id="shuttlesUsed" min="0">
+</label>
+
+<label>Cost Per Shuttlecock:
+    <input type="number" id="shuttleCost" min="0" step="0.01">
+</label>
+
+<label>Shuttlecock Cost Split Method:
+    <select id="shuttleSplit" onchange="toggleShuttleColumn()">
+        <option value="equal">Equal</option>
+        <option value="divided">Divided</option>
+    </select>
+</label>
+
+<h2>Players</h2>
+
+<table id="playersTable">
+    <thead>
+        <tr>
+            <th>Player Name</th>
+            <th>Hours Played</th>
+            <th class="shuttleCol hidden">Shuttlecocks Used</th>
+            <th>Remove</th>
+        </tr>
+    </thead>
+    <tbody></tbody>
+</table>
+
+<button onclick="addPlayer()">➕ Add Player</button>
+<button onclick="calculate()">🧮 Calculate</button>
+
+<div class="result" id="result"></div>
+
+<script>
+function toggleShuttleColumn() {
+    const method = document.getElementById("shuttleSplit").value;
+    document.querySelectorAll(".shuttleCol").forEach(col => {
+        col.classList.toggle("hidden", method !== "divided");
+    });
+}
+
+function addPlayer() {
+    const tbody = document.querySelector("#playersTable tbody");
+    const row = document.createElement("tr");
+
+    row.innerHTML = `
+        <td><input type="text" placeholder="Name"></td>
+        <td><input type="number" min="0" step="0.5"></td>
+        <td class="shuttleCol hidden"><input type="number" min="0"></td>
+        <td><button onclick="this.parentElement.parentElement.remove()">❌</button></td>
+    `;
+
+    tbody.appendChild(row);
+    toggleShuttleColumn();
+}
+
+function calculate() {
+    const totalHours = +document.getElementById("totalHours").value || 0;
+    const courtFee = +document.getElementById("courtFee").value || 0;
+    const shuttlesUsed = +document.getElementById("shuttlesUsed").value || 0;
+    const shuttleCost = +document.getElementById("shuttleCost").value || 0;
+    const splitMethod = document.getElementById("shuttleSplit").value;
+
+    const rows = document.querySelectorAll("#playersTable tbody tr");
+    if (!rows.length) {
+        alert("Please add at least one player.");
+        return;
+    }
+
+    let totalPlayerHours = 0;
+    let totalPlayerShuttles = 0;
+    const players = [];
+
+    rows.forEach(row => {
+        const name = row.children[0].querySelector("input").value || "Unnamed";
+        const hours = +row.children[1].querySelector("input").value || 0;
+        const shuttles = splitMethod === "divided"
+            ? +row.children[2].querySelector("input").value || 0
+            : 0;
+
+        totalPlayerHours += hours;
+        totalPlayerShuttles += shuttles;
+        players.push({ name, hours, shuttles });
+    });
+
+    if (totalPlayerHours === 0) {
+        alert("Total player hours cannot be zero.");
+        return;
+    }
+
+    const totalCourtCost = totalHours * courtFee;
+    const totalShuttleCost = shuttlesUsed * shuttleCost;
+
+    let grandTotal = 0;
+
+    let output = `
+        <h2>Result</h2>
+        <p><strong>Total Court Cost:</strong> ${totalCourtCost.toFixed(2)}</p>
+        <p><strong>Total Shuttlecock Cost:</strong> ${totalShuttleCost.toFixed(2)}</p>
+
+        <table>
+            <tr>
+                <th>Player</th>
+                <th>Hours</th>
+                <th>Amount to Pay</th>
+            </tr>
+    `;
+
+    players.forEach(p => {
+        const courtShare = (p.hours / totalPlayerHours) * totalCourtCost;
+
+        let shuttleShare = 0;
+        if (splitMethod === "equal") {
+            shuttleShare = totalShuttleCost / players.length;
+        } else if (totalPlayerShuttles > 0) {
+            shuttleShare = (p.shuttles / totalPlayerShuttles) * totalShuttleCost;
+        }
+
+        const totalPay = courtShare + shuttleShare;
+        grandTotal += totalPay;
+
+        output += `
+            <tr>
+                <td>${p.name}</td>
+                <td>${p.hours}</td>
+                <td>${totalPay.toFixed(2)}</td>
+            </tr>
+        `;
+    });
+
+    output += `
+        <tr class="total-row">
+            <td colspan="2">TOTAL</td>
+            <td>${grandTotal.toFixed(2)}</td>
+        </tr>
+        </table>
+    `;
+
+    document.getElementById("result").innerHTML = output;
+}
+</script>
+
+</body>
+</html>
